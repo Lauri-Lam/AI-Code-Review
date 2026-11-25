@@ -1,9 +1,16 @@
 {
   "name": "ai-code-review",
   "private": true,
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "type-check": "npm run type-check --workspaces --if-present"
+  },
   "workspaces": [
     "client",
     "server",
     "shared"
-  ]
+  ],
+  "devDependencies": {
+    "jiti": "^2.7.0"
+  }
 }
