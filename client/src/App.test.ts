@@ -2,6 +2,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import App from './App.vue'
 
+vi.mock('./config', () => ({
+  API_URL: 'https://ai-code-review-api.onrender.com',
+}))
+
 const reviewResult = {
   score: 84,
   summary: 'The code works but needs validation.',
@@ -55,7 +59,7 @@ describe('review submission', () => {
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledOnce()
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3000/api/reviews', {
+    expect(fetchMock).toHaveBeenCalledWith('https://ai-code-review-api.onrender.com/api/reviews', {
       method: 'POST',
       headers: {
         'Content-type': 'application/json',

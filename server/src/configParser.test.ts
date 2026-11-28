@@ -11,6 +11,7 @@ const validEnvironment = {
 test("parses server configuration and supplies the default port", () => {
   assert.deepEqual(parseConfig(validEnvironment), {
     port: 8080,
+    clientOrigin: "http://localhost:5173",
     llmApiKey: "test-api-key",
     llmBaseUrl: "https://llm.example.com/v1",
     llmModel: "test-model",
@@ -21,11 +22,22 @@ test("coerces a configured port from an environment string", () => {
   assert.equal(parseConfig({ ...validEnvironment, PORT: "3000" }).port, 3000);
 });
 
+test("uses the configured client origin", () => {
+  assert.equal(
+    parseConfig({
+      ...validEnvironment,
+      CLIENT_ORIGIN: "https://ai-code-review.onrender.com",
+    }).clientOrigin,
+    "https://ai-code-review.onrender.com",
+  );
+});
+
 test("rejects missing or malformed server configuration", async (t) => {
   const invalidEnvironments = [
     { name: "missing API key", environment: { ...validEnvironment, LLM_API_KEY: "" } },
     { name: "invalid base URL", environment: { ...validEnvironment, LLM_BASE_URL: "not-a-url" } },
     { name: "missing model", environment: { ...validEnvironment, LLM_MODEL: "   " } },
+    { name: "invalid client origin", environment: { ...validEnvironment, CLIENT_ORIGIN: "not-a-url" } },
     { name: "port below range", environment: { ...validEnvironment, PORT: "0" } },
     { name: "port above range", environment: { ...validEnvironment, PORT: "65536" } },
   ];

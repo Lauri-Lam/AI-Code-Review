@@ -10,6 +10,7 @@ import CodeInput from './components/CodeInput.vue'
 import LangSelector from './components/LangSelector.vue'
 import TypeSelector from './components/TypeSelector.vue'
 import ReviewResults from './components/ReviewResults.vue'
+import { API_URL } from './config'
 
 const code = ref('')
 const language = ref<Language | ''>('')
@@ -19,8 +20,6 @@ const errorMessage = ref('')
 const isLoading = ref(false)
 
 const reviewResult = ref<null | ReviewResult>(null)
-
-const URL = 'http://localhost:3000'
 
 const handleSendReview = async () => {
   try {
@@ -40,7 +39,7 @@ const handleSendReview = async () => {
 
     isLoading.value = true
 
-    const response = await fetch(`${URL}/api/reviews`, {
+    const response = await fetch(`${API_URL}/api/reviews`, {
       method: 'POST',
       headers: {
         'Content-type': 'application/json',
