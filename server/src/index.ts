@@ -1,6 +1,7 @@
 import { config } from "./config.js";
 import express from "express";
 import cors from "cors";
+import { createHealthRouter } from "./routes/healthRoutes.js";
 import { createReviewRouter } from "./routes/reviewRoutes.js";
 import getResults from "./services/reviewService.js";
 
@@ -11,6 +12,7 @@ app.use(
     origin: config.clientOrigin,
   }),
 );
+app.use(createHealthRouter());
 app.use(
   "/api",
   createReviewRouter((request) => getResults(request, config)),
