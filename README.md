@@ -247,25 +247,38 @@ The backend logs the original service error but returns a generic message to the
 
 ## Environment Variables
 
+### Server
+
 Create `server/.env` from `server/.env.example`. The real `.env` file is ignored by Git.
 
-| Variable       | Required now | Purpose                                                                                                |
-| -------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
-| `PORT`         | No           | Express TCP port. Defaults to `8080` when omitted. Use `3000` with the current frontend configuration. |
-| `LLM_API_KEY`  | Yes          | Secret Dahl API key. Keep this on the server only.                                                     |
-| `LLM_BASE_URL` | Yes          | Base URL for the inference API. The example uses `https://inference.dahl.global/v1`.                   |
-| `LLM_MODEL`    | Yes          | Model identifier sent to the inference API.                                                            |
-| `DB_HOST`      | No           | Reserved for the planned PostgreSQL integration.                                                       |
-| `DB_PORT`      | No           | Reserved for the planned PostgreSQL integration.                                                       |
-| `DB_USER`      | No           | Reserved for the planned PostgreSQL integration.                                                       |
-| `DB_PASSWORD`  | No           | Reserved for the planned PostgreSQL integration.                                                       |
-| `DB_NAME`      | No           | Reserved for the planned PostgreSQL integration.                                                       |
+| Variable        | Required now | Purpose                                                                              |
+| --------------- | ------------ | ------------------------------------------------------------------------------------ |
+| `PORT`          | No           | Express TCP port. Defaults to `8080` when omitted.                                   |
+| `CLIENT_ORIGIN` | No           | Allowed browser origin for CORS. Defaults to `http://localhost:5173`.                 |
+| `LLM_API_KEY`   | Yes          | Secret Dahl API key. Keep this on the server only.                                   |
+| `LLM_BASE_URL`  | Yes          | Base URL for the inference API. The example uses `https://inference.dahl.global/v1`. |
+| `LLM_MODEL`     | Yes          | Model identifier sent to the inference API.                                          |
+| `DB_HOST`       | No           | Reserved for the planned PostgreSQL integration.                                     |
+| `DB_PORT`       | No           | Reserved for the planned PostgreSQL integration.                                     |
+| `DB_USER`       | No           | Reserved for the planned PostgreSQL integration.                                     |
+| `DB_PASSWORD`   | No           | Reserved for the planned PostgreSQL integration.                                     |
+| `DB_NAME`       | No           | Reserved for the planned PostgreSQL integration.                                     |
 
 The review service uses all three `LLM_*` values to authenticate the Dahl request, select the provider endpoint, and choose the model.
 
 `server/src/config.ts` loads the environment, validates it with Zod, converts `PORT` to a number, and exports a typed configuration object. Invalid required values prevent the server from starting.
 
 Never put the Dahl API key in frontend code, commit it to Git, or include it in logs.
+
+### Client
+
+Create `client/.env` from `client/.env.example` when the API is not running at the local default.
+
+| Variable       | Required | Purpose                                                                                  |
+| -------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `VITE_API_URL` | No       | Public base URL for the Express API. Defaults to `http://localhost:3000` when not set.   |
+
+Vite embeds `VITE_API_URL` into the browser bundle at build time. It is public configuration and must never contain secrets. Trailing slashes are removed before the application appends `/api/reviews`.
 
 ## Running the Project
 
@@ -287,21 +300,23 @@ npm install
 
 npm installs all three workspaces and updates the single root `package-lock.json`. Separate installations inside `client`, `server`, and `shared` are unnecessary.
 
-### 2. Create the Server Environment File
+### 2. Create the Environment Files
 
 PowerShell:
 
 ```powershell
 Copy-Item server/.env.example server/.env
+Copy-Item client/.env.example client/.env
 ```
 
 Bash:
 
 ```bash
 cp server/.env.example server/.env
+cp client/.env.example client/.env
 ```
 
-Fill in `LLM_API_KEY`. Review the provided base URL and model before starting the server. Keep `PORT=3000` while the client API URL remains hardcoded to port `3000`.
+Fill in `LLM_API_KEY`. Review the provided Dahl base URL and model before starting the server. The example files configure the local Vue origin and Express API URL; replace them with the deployed Render URLs in production.
 
 ### 3. Start the Backend
 
@@ -323,7 +338,7 @@ cd client
 npm run dev
 ```
 
-Vite serves the frontend at `http://localhost:5173` by default. The backend currently allows CORS requests from that exact origin.
+Vite serves the frontend at `http://localhost:5173` by default. The example `CLIENT_ORIGIN` allows CORS requests from that exact origin.
 
 ### 5. Try the Current Flow
 
@@ -335,10 +350,10 @@ Enter code, select a language and review type, and click **Review Code**. The re
 
 Run these commands from the repository root:
 
-| Command              | Purpose                                      |
-| -------------------- | -------------------------------------------- |
+| Command              | Purpose                                     |
+| -------------------- | ------------------------------------------- |
 | `npm test`           | Run every workspace's automated test suite. |
-| `npm run type-check` | Type-check every workspace.                  |
+| `npm run type-check` | Type-check every workspace.                 |
 
 ### Client
 
@@ -370,9 +385,9 @@ Run these commands from `server`:
 
 Run these commands from `shared`:
 
-| Command              | Purpose                                        |
-| -------------------- | ---------------------------------------------- |
-| `npm test`           | Run the request and response contract tests.   |
+| Command              | Purpose                                         |
+| -------------------- | ----------------------------------------------- |
+| `npm test`           | Run the request and response contract tests.    |
 | `npm run type-check` | Type-check the contracts without emitting code. |
 
 ## Error Handling
@@ -388,8 +403,6 @@ Run these commands from `shared`:
 
 - The Express → Dahl path has been verified live, but the complete browser-driven Vue → Express → Dahl flow has not yet been manually verified.
 - Temporary Dahl failures are not retried automatically.
-- The frontend API URL is hardcoded to `http://localhost:3000`.
-- The allowed CORS origin is hardcoded to `http://localhost:5173`.
 - PostgreSQL is not connected and no data is persisted.
 - There is no review-history endpoint or UI.
 - The UI has only browser-default styling.
@@ -464,7 +477,7 @@ Run these commands from `shared`:
 - [ ] Test database persistence
 - [x] Handle invalid review responses
 - [x] Handle backend errors
-- [ ] Add final UI styling
+- [ ] Add final UI styling using tailwind, lucide icons and shadcn
 - [ ] Add an option to replace Dahl with a local LLM through LM Studio
 - [ ] Test the complete application with a local LLM
 

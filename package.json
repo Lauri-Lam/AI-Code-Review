@@ -2,8 +2,12 @@
   "name": "ai-code-review",
   "private": true,
   "scripts": {
+    "build": "npm run build --workspace=client",
     "test": "npm run test --workspaces --if-present",
-    "type-check": "npm run type-check --workspaces --if-present"
+    "type-check": "npm run type-check --workspaces --if-present",
+    "lint": "npm run lint:check --workspace=client",
+    "verify": "npm run type-check && npm test && npm run lint && npm run build",
+    "start": "npm start --workspace=server"
   },
   "workspaces": [
     "client",
