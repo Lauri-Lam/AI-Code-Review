@@ -19,6 +19,7 @@ export type ReviewServiceConfig = {
   llmApiKey: string;
   llmBaseUrl: string;
   llmModel: string;
+  llmTimeoutMs: number;
 };
 
 export const buildReviewPrompt = (request: ReviewRequest): string => {
@@ -60,22 +61,37 @@ export default async function getResults(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ReviewResult> {
   const endpoint = `${config.llmBaseUrl.replace(/\/+$/, "")}/chat/completions`;
-  const response = await fetchImpl(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.llmApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: config.llmModel,
-      messages: [
-        {
-          role: "user",
-          content: buildReviewPrompt(request),
-        },
-      ],
-    }),
-  });
+  const timeoutSignal = AbortSignal.timeout(config.llmTimeoutMs);
+  let response: Response;
+
+  try {
+    response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${config.llmApiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: config.llmModel,
+        messages: [
+          {
+            role: "user",
+            content: buildReviewPrompt(request),
+          },
+        ],
+      }),
+      signal: timeoutSignal,
+    });
+  } catch (error) {
+    if (timeoutSignal.aborted) {
+      throw new Error(
+        `Dahl API request timed out after ${config.llmTimeoutMs} ms.`,
+        { cause: error },
+      );
+    }
+
+    throw error;
+  }
 
   if (!response.ok) {
     throw new Error(`Dahl API request failed with status ${response.status}.`);

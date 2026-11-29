@@ -20,11 +20,17 @@ const reviewResult = {
   ],
 }
 
-const createResponse = (body: unknown, ok = true): Response =>
-  ({
-    ok,
-    json: async () => body,
-  }) as Response
+const createJsonResponse = (body: unknown, status = 200): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+
+const createTextResponse = (body: string, status: number): Response =>
+  new Response(body, {
+    status,
+    headers: { 'Content-Type': 'text/plain' },
+  })
 
 const fillReviewForm = async (wrapper: VueWrapper) => {
   await wrapper.get('#code').setValue('const value = userInput;')
@@ -50,7 +56,7 @@ describe('review submission', () => {
   })
 
   test('sends the completed form and displays a successful review', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(createResponse(reviewResult))
+    const fetchMock = vi.fn().mockResolvedValue(createJsonResponse(reviewResult))
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
@@ -90,7 +96,7 @@ describe('review submission', () => {
     expect((wrapper.get('button').element as HTMLButtonElement).disabled).toBe(true)
     expect(wrapper.get('[role="status"]').text()).toBe('Your code is being reviewed.')
 
-    resolveResponse(createResponse(reviewResult))
+    resolveResponse(createJsonResponse(reviewResult))
     await flushPromises()
 
     expect((wrapper.get('button').element as HTMLButtonElement).disabled).toBe(false)
@@ -100,7 +106,7 @@ describe('review submission', () => {
   test('displays the backend error when the server rejects a request', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(createResponse({ error: 'Invalid review request' }, false)),
+      vi.fn().mockResolvedValue(createJsonResponse({ error: 'Invalid review request' }, 400)),
     )
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
@@ -109,6 +115,36 @@ describe('review submission', () => {
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Invalid review request')
+  })
+
+  test('uses the HTTP status when an error response is not JSON', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createTextResponse('Service temporarily unavailable', 503)),
+    )
+    const wrapper = mount(App)
+    await fillReviewForm(wrapper)
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toBe('Request failed with status 503.')
+  })
+
+  test('rejects a successful response that violates the shared review contract', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(createJsonResponse({ score: 84, summary: 'Incomplete result' })),
+    )
+    const wrapper = mount(App)
+    await fillReviewForm(wrapper)
+
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('[role="alert"]').text()).toBe('Could not complete the review request.')
+    expect(wrapper.text()).not.toContain('Incomplete result')
   })
 
   test('displays a generic error when the network request fails', async () => {

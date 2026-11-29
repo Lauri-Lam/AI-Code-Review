@@ -20,7 +20,7 @@ export const REVIEW_TYPES = [
 
 export type ReviewType = (typeof REVIEW_TYPES)[number];
 
-export const reviewRequestSchema = z.object({
+export const reviewRequestSchema = z.strictObject({
   code: z.string().refine((value) => value.trim().length > 0),
   language: z.enum(CODING_LANGUAGES),
   reviewType: z.enum(REVIEW_TYPES),

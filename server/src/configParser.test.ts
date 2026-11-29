@@ -15,6 +15,7 @@ test("parses server configuration and supplies the default port", () => {
     llmApiKey: "test-api-key",
     llmBaseUrl: "https://llm.example.com/v1",
     llmModel: "test-model",
+    llmTimeoutMs: 30_000,
   });
 });
 
@@ -32,14 +33,25 @@ test("uses the configured client origin", () => {
   );
 });
 
+test("coerces a configured provider timeout from an environment string", () => {
+  assert.equal(
+    parseConfig({ ...validEnvironment, LLM_TIMEOUT_MS: "45000" }).llmTimeoutMs,
+    45_000,
+  );
+});
+
 test("rejects missing or malformed server configuration", async (t) => {
   const invalidEnvironments = [
     { name: "missing API key", environment: { ...validEnvironment, LLM_API_KEY: "" } },
     { name: "invalid base URL", environment: { ...validEnvironment, LLM_BASE_URL: "not-a-url" } },
     { name: "missing model", environment: { ...validEnvironment, LLM_MODEL: "   " } },
     { name: "invalid client origin", environment: { ...validEnvironment, CLIENT_ORIGIN: "not-a-url" } },
+    { name: "non-HTTP client origin", environment: { ...validEnvironment, CLIENT_ORIGIN: "ftp://example.com" } },
+    { name: "non-HTTP provider URL", environment: { ...validEnvironment, LLM_BASE_URL: "file:///tmp/provider" } },
     { name: "port below range", environment: { ...validEnvironment, PORT: "0" } },
     { name: "port above range", environment: { ...validEnvironment, PORT: "65536" } },
+    { name: "timeout below range", environment: { ...validEnvironment, LLM_TIMEOUT_MS: "999" } },
+    { name: "timeout above range", environment: { ...validEnvironment, LLM_TIMEOUT_MS: "120001" } },
   ];
 
   for (const { name, environment } of invalidEnvironments) {

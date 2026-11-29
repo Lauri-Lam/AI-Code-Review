@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  reviewResultSchema,
   type ReviewRequest,
   type ReviewResult,
   type Language,
@@ -20,6 +21,33 @@ const errorMessage = ref('')
 const isLoading = ref(false)
 
 const reviewResult = ref<null | ReviewResult>(null)
+
+const parseResponseBody = async (response: Response): Promise<unknown> => {
+  const responseText = await response.text()
+
+  if (responseText === '') {
+    return undefined
+  }
+
+  try {
+    return JSON.parse(responseText)
+  } catch {
+    return undefined
+  }
+}
+
+const getServerErrorMessage = (body: unknown, status: number): string => {
+  if (
+    typeof body === 'object' &&
+    body !== null &&
+    'error' in body &&
+    typeof body.error === 'string'
+  ) {
+    return body.error
+  }
+
+  return `Request failed with status ${status}.`
+}
 
 const handleSendReview = async () => {
   try {
@@ -47,14 +75,20 @@ const handleSendReview = async () => {
       body: JSON.stringify(unReviewedCode),
     })
 
-    const body = await response.json()
+    const body = await parseResponseBody(response)
 
     if (!response.ok) {
-      errorMessage.value = body.error ?? 'Request failed.'
+      errorMessage.value = getServerErrorMessage(body, response.status)
       return
     }
 
-    reviewResult.value = body
+    const parsedResult = reviewResultSchema.safeParse(body)
+
+    if (!parsedResult.success) {
+      throw new Error('Review response did not match the expected contract.')
+    }
+
+    reviewResult.value = parsedResult.data
   } catch (error) {
     console.error('Could not complete the review request.', error)
     errorMessage.value = 'Could not complete the review request.'
