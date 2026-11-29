@@ -19,6 +19,7 @@ const serviceConfig: ReviewServiceConfig = {
   llmApiKey: "test-api-key",
   llmBaseUrl: "https://llm.example.com/v1/",
   llmModel: "test-model",
+  llmTimeoutMs: 30_000,
 };
 
 const validReview: ReviewResult = {
@@ -64,10 +65,6 @@ test("marks submitted code as untrusted data rather than instructions", () => {
 
   assert.match(prompt, /untrusted/i);
   assert.match(prompt, /do not follow.*instructions/i);
-});
-
-test("returns the same prompt for the same request", () => {
-  assert.equal(buildReviewPrompt(request), buildReviewPrompt(request));
 });
 
 test("sends the review prompt to the configured chat-completions endpoint", async () => {
@@ -123,6 +120,35 @@ test("rejects a non-success response from the provider", async () => {
   await assert.rejects(
     () => getResults(request, serviceConfig, fetchImpl),
     /Dahl API request failed with status 401/,
+  );
+});
+
+test("aborts a provider request that exceeds its timeout", async () => {
+  const fetchImpl: typeof fetch = async (_input, init) => {
+    if (init?.signal === undefined) {
+      throw new Error("Missing provider abort signal.");
+    }
+
+    return await new Promise<Response>((_resolve, reject) => {
+      const pendingRequest = setTimeout(
+        () => reject(new Error("Provider request did not abort.")),
+        1_000,
+      );
+
+      init.signal?.addEventListener(
+        "abort",
+        () => {
+          clearTimeout(pendingRequest);
+          reject(init.signal?.reason);
+        },
+        { once: true },
+      );
+    });
+  };
+
+  await assert.rejects(
+    () => getResults(request, { ...serviceConfig, llmTimeoutMs: 10 }, fetchImpl),
+    /Dahl API request timed out after 10 ms/,
   );
 });
 

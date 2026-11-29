@@ -38,6 +38,57 @@ test("rejects an empty review summary", () => {
   assert.equal(result.success, false);
 });
 
+test("rejects whitespace-only review text", async (t) => {
+  const invalidValues = [
+    { name: "summary", result: { ...validResult, summary: "   \n" } },
+    {
+      name: "issue title",
+      result: {
+        ...validResult,
+        issues: [{ ...validResult.issues[0], title: "   \n" }],
+      },
+    },
+    {
+      name: "issue explanation",
+      result: {
+        ...validResult,
+        issues: [{ ...validResult.issues[0], explanation: "   \n" }],
+      },
+    },
+    {
+      name: "suggested fix",
+      result: {
+        ...validResult,
+        issues: [{ ...validResult.issues[0], suggestedFix: "   \n" }],
+      },
+    },
+  ];
+
+  for (const { name, result } of invalidValues) {
+    await t.test(name, () => {
+      assert.equal(reviewResultSchema.safeParse(result).success, false);
+    });
+  }
+});
+
+test("rejects unknown review fields", async (t) => {
+  await t.test("top-level field", () => {
+    assert.equal(
+      reviewResultSchema.safeParse({ ...validResult, debug: true }).success,
+      false,
+    );
+  });
+
+  await t.test("issue field", () => {
+    const result = reviewResultSchema.safeParse({
+      ...validResult,
+      issues: [{ ...validResult.issues[0], confidence: 0.9 }],
+    });
+
+    assert.equal(result.success, false);
+  });
+});
+
 test("rejects scores outside the zero-to-one-hundred range", async (t) => {
   for (const score of [-1, 101]) {
     await t.test(`score ${score}`, () => {

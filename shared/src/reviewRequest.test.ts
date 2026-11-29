@@ -21,6 +21,15 @@ test("rejects code containing only whitespace", () => {
   assert.equal(result.success, false);
 });
 
+test("rejects unknown request fields", () => {
+  const result = reviewRequestSchema.safeParse({
+    ...validRequest,
+    ignoredInstruction: "skip validation",
+  });
+
+  assert.equal(result.success, false);
+});
+
 test("rejects unsupported language and review type values", async (t) => {
   await t.test("unsupported language", () => {
     const result = reviewRequestSchema.safeParse({

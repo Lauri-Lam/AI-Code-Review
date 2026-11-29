@@ -5,7 +5,7 @@
     "build": "npm run build --workspace=client",
     "test": "npm run test --workspaces --if-present",
     "type-check": "npm run type-check --workspaces --if-present",
-    "lint": "npm run lint:check --workspace=client",
+    "lint": "npm run lint --workspaces --if-present",
     "verify": "npm run type-check && npm test && npm run lint && npm run build",
     "start": "npm start --workspace=server"
   },
@@ -14,7 +14,7 @@
     "server",
     "shared"
   ],
-  "devDependencies": {
-    "jiti": "^2.7.0"
+  "engines": {
+    "node": ">=22.18.0 <23"
   }
 }
