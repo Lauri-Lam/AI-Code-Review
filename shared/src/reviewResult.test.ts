@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewResultSchema } from "./reviewResult.js";
+import * as reviewSchemas from "./reviewResult.js";
+
+const { reviewResultSchema } = reviewSchemas;
 
 const validResult = {
   score: 92,
@@ -16,8 +18,71 @@ const validResult = {
   ],
 };
 
-test("accepts a complete review result", () => {
+test("continues accepting a review without token usage", () => {
   assert.equal(reviewResultSchema.safeParse(validResult).success, true);
+});
+
+test("accepts provider-reported token usage", () => {
+  const result = reviewResultSchema.safeParse({
+    ...validResult,
+    tokenUsage: {
+      inputTokens: 500,
+      outputTokens: 150,
+      totalTokens: 650,
+    },
+  });
+
+  assert.equal(result.success, true);
+});
+
+test("rejects invalid token usage", async (t) => {
+  const invalidUsageValues = [
+    {
+      name: "negative input tokens",
+      tokenUsage: { inputTokens: -1, outputTokens: 150, totalTokens: 650 },
+    },
+    {
+      name: "fractional output tokens",
+      tokenUsage: { inputTokens: 500, outputTokens: 1.5, totalTokens: 650 },
+    },
+    {
+      name: "missing total tokens",
+      tokenUsage: { inputTokens: 500, outputTokens: 150 },
+    },
+    {
+      name: "unknown usage field",
+      tokenUsage: {
+        inputTokens: 500,
+        outputTokens: 150,
+        totalTokens: 650,
+        cachedTokens: 20,
+      },
+    },
+  ];
+
+  for (const { name, tokenUsage } of invalidUsageValues) {
+    await t.test(name, () => {
+      assert.equal(reviewResultSchema.safeParse({ ...validResult, tokenUsage }).success, false);
+    });
+  }
+});
+
+test("rejects token usage in assistant review content", () => {
+  const reviewContentSchema = Reflect.get(reviewSchemas, "reviewContentSchema") as
+    typeof reviewResultSchema | undefined;
+
+  assert.ok(reviewContentSchema, "reviewContentSchema must be exported");
+  assert.equal(
+    reviewContentSchema.safeParse({
+      ...validResult,
+      tokenUsage: {
+        inputTokens: 500,
+        outputTokens: 150,
+        totalTokens: 650,
+      },
+    }).success,
+    false,
+  );
 });
 
 test("accepts a review with no issues", () => {
@@ -73,10 +138,7 @@ test("rejects whitespace-only review text", async (t) => {
 
 test("rejects unknown review fields", async (t) => {
   await t.test("top-level field", () => {
-    assert.equal(
-      reviewResultSchema.safeParse({ ...validResult, debug: true }).success,
-      false,
-    );
+    assert.equal(reviewResultSchema.safeParse({ ...validResult, debug: true }).success, false);
   });
 
   await t.test("issue field", () => {
@@ -92,10 +154,7 @@ test("rejects unknown review fields", async (t) => {
 test("rejects scores outside the zero-to-one-hundred range", async (t) => {
   for (const score of [-1, 101]) {
     await t.test(`score ${score}`, () => {
-      assert.equal(
-        reviewResultSchema.safeParse({ ...validResult, score }).success,
-        false,
-      );
+      assert.equal(reviewResultSchema.safeParse({ ...validResult, score }).success, false);
     });
   }
 });

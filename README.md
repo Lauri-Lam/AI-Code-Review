@@ -8,17 +8,18 @@ A full-stack code-review application built with Vue, Express, TypeScript, and Zo
 
 ## Status
 
-The end-to-end Vue to Express to Dahl flow is deployed and has been verified on Render. The application validates requests and responses at runtime, limits provider request duration, handles JSON and non-JSON failures, and has automated tests across all three workspaces.
+The end-to-end Vue to Express to Dahl flow is deployed and has been verified on Render. Dahl is the only supported model provider. The application validates requests and responses at runtime, limits provider request duration, handles JSON and non-JSON failures, reports provider token usage when available, and has automated tests across all three workspaces.
 
-Persistence, review history, final styling, Monaco Editor, token-usage display, and optional local-LLM support are planned but not implemented.
+Persistence, review history, abuse protection, automatic retries, and final styling are not implemented yet.
 
 ## Features
 
-- Multiline code input with language and review-type selectors.
+- Monaco code editor with syntax highlighting for the selected language.
 - Loading, validation, and error states in the Vue client.
 - `POST /api/reviews` endpoint with strict Zod request validation.
 - Dahl chat-completions integration with a configurable timeout.
 - Strict validation of the model's structured review before it reaches the client.
+- Optional per-review input, output, and total token counts reported by Dahl.
 - Shared TypeScript types, schemas, and selector constants.
 - `GET /health` endpoint for Render health checks.
 - Tests for the client, API application, routes, service, configuration, and shared contracts.
@@ -73,7 +74,7 @@ Vue form
   -> review prompt construction
   -> timed Dahl chat-completions request
   -> provider JSON parsing
-  -> strict review-result validation
+  -> strict review-content validation and independent usage-metadata validation
   -> client-side validation of the received result
   -> ReviewResults rendering
 ```
@@ -112,6 +113,11 @@ Example success response:
 {
   "score": 88,
   "summary": "The function is concise, but its inputs are untyped.",
+  "tokenUsage": {
+    "inputTokens": 124,
+    "outputTokens": 73,
+    "totalTokens": 197
+  },
   "issues": [
     {
       "severity": "low",
@@ -126,7 +132,9 @@ Example success response:
 
 A request must contain exactly `code`, `language`, and `reviewType`. Blank code, unsupported selector values, and unknown fields receive `400 Bad Request` with validation details.
 
-A review result must contain exactly `score`, `summary`, and `issues`; every issue must contain exactly the documented fields. Text fields are trimmed and must contain non-whitespace content. Scores must be from 0 through 100, and line numbers must be positive integers or `null`.
+A review result must contain exactly `score`, `summary`, and `issues`, plus optional `tokenUsage`; every issue and token-usage object must contain exactly the documented fields. Text fields are trimmed and must contain non-whitespace content. Scores must be from 0 through 100, line numbers must be positive integers or `null`, and token counts must be non-negative integers.
+
+Token usage comes from Dahl's response envelope, not from assistant-generated review JSON. If Dahl omits usage or returns malformed usage metadata, the valid review still displays and the Token Usage section is omitted.
 
 ## Environment Variables
 
@@ -144,8 +152,8 @@ Copy-Item client/.env.example client/.env
 | `PORT`           | No       | Express port. Defaults to `8080`; the example uses `3000`.                         |
 | `CLIENT_ORIGIN`  | No       | Exact HTTP(S) browser origin allowed by CORS. Defaults to `http://localhost:5173`. |
 | `LLM_API_KEY`    | Yes      | Secret Dahl API key. Keep it on the server only.                                   |
-| `LLM_BASE_URL`   | Yes      | HTTP(S) base URL for the compatible chat-completions API.                          |
-| `LLM_MODEL`      | Yes      | Provider model identifier.                                                         |
+| `LLM_BASE_URL`   | Yes      | HTTP(S) base URL for Dahl's chat-completions API.                                  |
+| `LLM_MODEL`      | Yes      | Dahl model identifier.                                                             |
 | `LLM_TIMEOUT_MS` | No       | Provider timeout from 1,000 through 120,000 ms. Defaults to `30000`.               |
 
 The server validates the complete configuration before it starts. Never put `LLM_API_KEY` in client code, logs, Git, or a `VITE_*` variable.
@@ -231,19 +239,18 @@ Recommended Render configuration:
 
 After GitHub verification succeeds, Render's connected Git branch can deploy the corresponding service automatically. GitHub Actions verifies the code; Render owns the deployment step in this setup.
 
+When a response contract gains an optional field, deploy the backward-compatible client before the API. The new client can accept old API responses without that field, while an old strict client rejects new response fields. After the client deployment finishes, refresh any already-open browser tabs before deploying the API.
+
 ## Current Limitations and Roadmap
 
 - The public review endpoint has no authentication, quota enforcement, or rate limiting.
 - Temporary Dahl failures are not retried automatically.
 - Reviews are not persisted and there is no review-history UI.
-- Per-review input, output, and total token counts are not displayed yet.
-- The UI has minimal browser-default styling and uses a standard `<textarea>`.
-- Local-LLM support through LM Studio is not implemented.
+- The UI still has minimal styling beyond the Monaco code editor.
 
 Planned order:
 
 1. Add abuse protection before wider public use.
 2. Add PostgreSQL persistence and review history.
-3. Display provider token usage for each review.
-4. Complete styling and add Monaco Editor.
-5. Add and test optional local-LLM support.
+3. Add carefully bounded retries for temporary Dahl failures.
+4. Complete the visual design and responsive styling.

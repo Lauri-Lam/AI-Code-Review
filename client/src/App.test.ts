@@ -2,6 +2,30 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import App from './App.vue'
 
+vi.mock('./components/CodeInput.vue', async () => {
+  const { defineComponent, h } = await import('vue')
+
+  return {
+    default: defineComponent({
+      name: 'CodeInputStub',
+      props: {
+        modelValue: { type: String, required: true },
+        language: { type: String, required: true },
+      },
+      emits: ['update:modelValue'],
+      setup(props, { emit }) {
+        return () =>
+          h('textarea', {
+            id: 'code',
+            value: props.modelValue,
+            onInput: (event: Event) =>
+              emit('update:modelValue', (event.target as HTMLTextAreaElement).value),
+          })
+      },
+    }),
+  }
+})
+
 vi.mock('./config', () => ({
   API_URL: 'https://ai-code-review-api.onrender.com',
 }))
@@ -9,6 +33,11 @@ vi.mock('./config', () => ({
 const reviewResult = {
   score: 84,
   summary: 'The code works but needs validation.',
+  tokenUsage: {
+    inputTokens: 500,
+    outputTokens: 150,
+    totalTokens: 650,
+  },
   issues: [
     {
       severity: 'medium',
@@ -65,6 +94,7 @@ describe('review submission', () => {
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledOnce()
+    expect(wrapper.getComponent({ name: 'CodeInputStub' }).props('language')).toBe('TypeScript')
     expect(fetchMock).toHaveBeenCalledWith('https://ai-code-review-api.onrender.com/api/reviews', {
       method: 'POST',
       headers: {
@@ -80,6 +110,10 @@ describe('review submission', () => {
     expect(wrapper.text()).toContain('Missing validation')
     expect(wrapper.text()).toContain('Line Number:')
     expect(wrapper.text()).toContain('3')
+    expect(wrapper.text()).toContain('Token Usage')
+    expect(wrapper.text()).toContain('500')
+    expect(wrapper.text()).toContain('150')
+    expect(wrapper.text()).toContain('650')
   })
 
   test('disables submission and announces progress while waiting', async () => {

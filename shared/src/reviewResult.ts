@@ -16,10 +16,24 @@ export const reviewIssueSchema = z.strictObject({
 
 export type ReviewIssue = z.infer<typeof reviewIssueSchema>;
 
-export const reviewResultSchema = z.strictObject({
+export const reviewContentSchema = z.strictObject({
   score: z.number().min(0).max(100),
   summary: nonBlankTextSchema,
   issues: z.array(reviewIssueSchema),
+});
+
+export type ReviewContent = z.infer<typeof reviewContentSchema>;
+
+export const tokenUsageSchema = z.strictObject({
+  inputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  totalTokens: z.number().int().nonnegative(),
+});
+
+export type TokenUsage = z.infer<typeof tokenUsageSchema>;
+
+export const reviewResultSchema = reviewContentSchema.extend({
+  tokenUsage: tokenUsageSchema.optional(),
 });
 
 export type ReviewResult = z.infer<typeof reviewResultSchema>;

@@ -1,9 +1,15 @@
 import {
-  reviewResultSchema,
+  reviewContentSchema,
   type ReviewRequest,
   type ReviewResult,
 } from "@ai-code-review/contracts";
 import { z } from "zod";
+
+const providerUsageSchema = z.object({
+  prompt_tokens: z.number().int().nonnegative(),
+  completion_tokens: z.number().int().nonnegative(),
+  total_tokens: z.number().int().nonnegative(),
+});
 
 const chatCompletionSchema = z.object({
   choices: z.array(
@@ -13,6 +19,7 @@ const chatCompletionSchema = z.object({
       }),
     }),
   ),
+  usage: z.unknown().optional(),
 });
 
 export type ReviewServiceConfig = {
@@ -84,10 +91,9 @@ export default async function getResults(
     });
   } catch (error) {
     if (timeoutSignal.aborted) {
-      throw new Error(
-        `Dahl API request timed out after ${config.llmTimeoutMs} ms.`,
-        { cause: error },
-      );
+      throw new Error(`Dahl API request timed out after ${config.llmTimeoutMs} ms.`, {
+        cause: error,
+      });
     }
 
     throw error;
@@ -109,6 +115,7 @@ export default async function getResults(
   const assistantContent = completionResult.success
     ? completionResult.data.choices[0]?.message.content
     : undefined;
+  const providerUsage = completionResult.success ? completionResult.data.usage : undefined;
 
   if (assistantContent === undefined) {
     throw new Error("Dahl API response did not include assistant content.");
@@ -122,11 +129,24 @@ export default async function getResults(
     throw new Error("Dahl assistant content was not valid JSON.");
   }
 
-  const result = reviewResultSchema.safeParse(parsedReview);
+  const result = reviewContentSchema.safeParse(parsedReview);
 
   if (!result.success) {
     throw new Error("Dahl assistant response did not match the review contract.");
   }
 
-  return result.data;
+  const usageResult = providerUsageSchema.safeParse(providerUsage);
+
+  if (!usageResult.success) {
+    return result.data;
+  }
+
+  return {
+    ...result.data,
+    tokenUsage: {
+      inputTokens: usageResult.data.prompt_tokens,
+      outputTokens: usageResult.data.completion_tokens,
+      totalTokens: usageResult.data.total_tokens,
+    },
+  };
 }
