@@ -10,6 +10,18 @@ defineProps<{
     <h3>Score</h3>
     <p>{{ result.score }}</p>
 
+    <section v-if="result.tokenUsage">
+      <h3>Token Usage</h3>
+      <dl>
+        <dt>Input tokens:</dt>
+        <dd>{{ result.tokenUsage.inputTokens }}</dd>
+        <dt>Output tokens:</dt>
+        <dd>{{ result.tokenUsage.outputTokens }}</dd>
+        <dt>Total tokens:</dt>
+        <dd>{{ result.tokenUsage.totalTokens }}</dd>
+      </dl>
+    </section>
+
     <h3>Summary</h3>
     <p>{{ result.summary }}</p>
     <h3>Issues:</h3>

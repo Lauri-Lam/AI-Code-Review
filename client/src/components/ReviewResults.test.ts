@@ -27,6 +27,32 @@ test('renders issue details and omits a line number when none applies', () => {
   expect(wrapper.text()).toContain('The variable name does not describe its purpose.')
   expect(wrapper.text()).toContain('Use a domain-specific name.')
   expect(wrapper.text()).not.toContain('Line Number:')
+  expect(wrapper.text()).not.toContain('Token Usage')
+})
+
+test('renders provider token usage when it is available', () => {
+  const wrapper = mount(ReviewResults, {
+    props: {
+      result: {
+        score: 90,
+        summary: 'The code is generally sound.',
+        issues: [],
+        tokenUsage: {
+          inputTokens: 500,
+          outputTokens: 150,
+          totalTokens: 650,
+        },
+      },
+    },
+  })
+
+  expect(wrapper.text()).toContain('Token Usage')
+  expect(wrapper.text()).toContain('Input tokens:')
+  expect(wrapper.text()).toContain('500')
+  expect(wrapper.text()).toContain('Output tokens:')
+  expect(wrapper.text()).toContain('150')
+  expect(wrapper.text()).toContain('Total tokens:')
+  expect(wrapper.text()).toContain('650')
 })
 
 test('renders the empty state when a review has no issues', () => {

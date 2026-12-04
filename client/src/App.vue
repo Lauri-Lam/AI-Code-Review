@@ -101,7 +101,7 @@ const handleSendReview = async () => {
 <template>
   <div>
     <ReviewResults v-if="reviewResult" :result="reviewResult" />
-    <CodeInput v-model="code" />
+    <CodeInput v-model="code" :language="language" />
     <LangSelector v-model="language" />
     <TypeSelector v-model="reviewType" />
     <button @click="handleSendReview" :disabled="isLoading">
