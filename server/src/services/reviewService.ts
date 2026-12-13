@@ -22,7 +22,7 @@ const chatCompletionSchema = z.object({
   usage: z.unknown().optional(),
 });
 
-const MAX_PROVIDER_ATTEMPTS = 4;
+const MAX_PROVIDER_ATTEMPTS = 6;
 const INITIAL_RETRY_DELAY_MS = 2_000;
 const MAX_RETRY_DELAY_MS = 15_000;
 
@@ -77,13 +77,16 @@ const getRetryDelayMs = (response: Response, retryIndex: number): number => {
 
 const requestReviewFromProvider = async (
   endpoint: string,
-  requestInit: RequestInit,
+  modelCandidates: [string, ...string[]],
+  createRequestInit: (model: string) => RequestInit,
   timeoutSignal: AbortSignal,
   fetchImpl: typeof fetch,
   waitBeforeRetry: WaitBeforeRetry,
 ): Promise<Response> => {
   for (let attemptIndex = 0; attemptIndex < MAX_PROVIDER_ATTEMPTS; attemptIndex += 1) {
-    const response = await fetchImpl(endpoint, requestInit);
+    const modelIndex = attemptIndex % modelCandidates.length;
+    const model = modelCandidates[modelIndex] ?? modelCandidates[0];
+    const response = await fetchImpl(endpoint, createRequestInit(model));
     const hasAttemptsRemaining = attemptIndex < MAX_PROVIDER_ATTEMPTS - 1;
 
     if (response.status !== 429 || !hasAttemptsRemaining) {
@@ -104,6 +107,7 @@ export type ReviewServiceConfig = {
   llmApiKey: string;
   llmBaseUrl: string;
   llmModel: string;
+  llmFallbackModels: string[];
   llmTimeoutMs: number;
 };
 
@@ -148,14 +152,18 @@ export default async function getResults(
 ): Promise<ReviewResult> {
   const endpoint = `${config.llmBaseUrl.replace(/\/+$/, "")}/chat/completions`;
   const timeoutSignal = AbortSignal.timeout(config.llmTimeoutMs);
-  const requestInit: RequestInit = {
+  const modelCandidates: [string, ...string[]] = [
+    config.llmModel,
+    ...config.llmFallbackModels,
+  ];
+  const createRequestInit = (model: string): RequestInit => ({
     method: "POST",
     headers: {
       Authorization: `Bearer ${config.llmApiKey}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: config.llmModel,
+      model,
       messages: [
         {
           role: "user",
@@ -164,13 +172,14 @@ export default async function getResults(
       ],
     }),
     signal: timeoutSignal,
-  };
+  });
   let response: Response;
 
   try {
     response = await requestReviewFromProvider(
       endpoint,
-      requestInit,
+      modelCandidates,
+      createRequestInit,
       timeoutSignal,
       fetchImpl,
       waitBeforeRetry,
