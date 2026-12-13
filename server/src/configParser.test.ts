@@ -15,6 +15,10 @@ test("parses server configuration and supplies production-safe defaults", () => 
     llmApiKey: "test-api-key",
     llmBaseUrl: "https://llm.example.com/v1",
     llmModel: "test-model",
+    llmFallbackModels: [
+      "MiniMaxAI/MiniMax-M2.7",
+      "zai-org/GLM-5.3-Flash",
+    ],
     llmTimeoutMs: 120_000,
   });
 });
@@ -40,6 +44,16 @@ test("coerces a configured provider timeout from an environment string", () => {
   );
 });
 
+test("parses, trims, and de-duplicates configured fallback models", () => {
+  assert.deepEqual(
+    parseConfig({
+      ...validEnvironment,
+      LLM_FALLBACK_MODELS: " fallback-one, test-model, fallback-two, fallback-one ",
+    }).llmFallbackModels,
+    ["fallback-one", "fallback-two"],
+  );
+});
+
 test("rejects missing or malformed server configuration", async (t) => {
   const invalidEnvironments = [
     { name: "missing API key", environment: { ...validEnvironment, LLM_API_KEY: "" } },
@@ -52,6 +66,8 @@ test("rejects missing or malformed server configuration", async (t) => {
     { name: "port above range", environment: { ...validEnvironment, PORT: "65536" } },
     { name: "timeout below range", environment: { ...validEnvironment, LLM_TIMEOUT_MS: "999" } },
     { name: "timeout above range", environment: { ...validEnvironment, LLM_TIMEOUT_MS: "120001" } },
+    { name: "empty fallback model", environment: { ...validEnvironment, LLM_FALLBACK_MODELS: "fallback-one,,fallback-two" } },
+    { name: "too many fallback models", environment: { ...validEnvironment, LLM_FALLBACK_MODELS: "fallback-one,fallback-two,fallback-three" } },
   ];
 
   for (const { name, environment } of invalidEnvironments) {

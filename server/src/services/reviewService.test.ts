@@ -13,6 +13,7 @@ const serviceConfig: ReviewServiceConfig = {
   llmApiKey: "test-api-key",
   llmBaseUrl: "https://llm.example.com/v1/",
   llmModel: "test-model",
+  llmFallbackModels: ["fallback-model-one", "fallback-model-two"],
   llmTimeoutMs: 30_000,
 };
 
@@ -224,8 +225,10 @@ test("rejects a non-success response from the provider", async () => {
 test("retries temporary Dahl capacity responses before returning a review", async () => {
   let requestCount = 0;
   const retryDelays: number[] = [];
-  const fetchImpl: typeof fetch = async () => {
+  const requestedModels: string[] = [];
+  const fetchImpl: typeof fetch = async (_input, init) => {
     requestCount += 1;
+    requestedModels.push(JSON.parse(String(init?.body)).model);
 
     if (requestCount < 3) {
       return new Response(null, {
@@ -247,15 +250,22 @@ test("retries temporary Dahl capacity responses before returning a review", asyn
   );
 
   assert.equal(requestCount, 3);
+  assert.deepEqual(requestedModels, [
+    "test-model",
+    "fallback-model-one",
+    "fallback-model-two",
+  ]);
   assert.deepEqual(retryDelays, [3_000, 4_000]);
   assert.deepEqual(result, validReview);
 });
 
-test("stops retrying Dahl capacity responses after four attempts", async () => {
+test("cycles through configured models twice before giving up", async () => {
   let requestCount = 0;
   const retryDelays: number[] = [];
-  const fetchImpl: typeof fetch = async () => {
+  const requestedModels: string[] = [];
+  const fetchImpl: typeof fetch = async (_input, init) => {
     requestCount += 1;
+    requestedModels.push(JSON.parse(String(init?.body)).model);
     return new Response(null, { status: 429 });
   };
 
@@ -272,8 +282,16 @@ test("stops retrying Dahl capacity responses after four attempts", async () => {
     /Dahl API request failed with status 429/,
   );
 
-  assert.equal(requestCount, 4);
-  assert.deepEqual(retryDelays, [2_000, 4_000, 8_000]);
+  assert.equal(requestCount, 6);
+  assert.deepEqual(requestedModels, [
+    "test-model",
+    "fallback-model-one",
+    "fallback-model-two",
+    "test-model",
+    "fallback-model-one",
+    "fallback-model-two",
+  ]);
+  assert.deepEqual(retryDelays, [2_000, 4_000, 8_000, 15_000, 15_000]);
 });
 
 test("keeps retry backoff inside the overall provider timeout", async () => {
