@@ -8,14 +8,14 @@ const validEnvironment = {
   LLM_MODEL: "test-model",
 };
 
-test("parses server configuration and supplies the default port", () => {
+test("parses server configuration and supplies production-safe defaults", () => {
   assert.deepEqual(parseConfig(validEnvironment), {
     port: 8080,
     clientOrigin: "http://localhost:5173",
     llmApiKey: "test-api-key",
     llmBaseUrl: "https://llm.example.com/v1",
     llmModel: "test-model",
-    llmTimeoutMs: 30_000,
+    llmTimeoutMs: 120_000,
   });
 });
 

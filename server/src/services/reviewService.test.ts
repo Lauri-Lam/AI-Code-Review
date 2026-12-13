@@ -204,16 +204,90 @@ test("rejects token usage supplied by assistant content", async () => {
 });
 
 test("rejects a non-success response from the provider", async () => {
-  const fetchImpl: typeof fetch = async () =>
-    new Response(JSON.stringify({ error: { message: "Invalid API key" } }), {
+  let requestCount = 0;
+  const fetchImpl: typeof fetch = async () => {
+    requestCount += 1;
+
+    return new Response(JSON.stringify({ error: { message: "Invalid API key" } }), {
       status: 401,
       headers: { "Content-Type": "application/json" },
     });
+  };
 
   await assert.rejects(
     () => getResults(request, serviceConfig, fetchImpl),
     /Dahl API request failed with status 401/,
   );
+  assert.equal(requestCount, 1);
+});
+
+test("retries temporary Dahl capacity responses before returning a review", async () => {
+  let requestCount = 0;
+  const retryDelays: number[] = [];
+  const fetchImpl: typeof fetch = async () => {
+    requestCount += 1;
+
+    if (requestCount < 3) {
+      return new Response(null, {
+        status: 429,
+        headers: requestCount === 1 ? { "Retry-After": "3" } : {},
+      });
+    }
+
+    return createProviderResponse();
+  };
+
+  const result = await getResults(
+    request,
+    serviceConfig,
+    fetchImpl,
+    async (delayMs) => {
+      retryDelays.push(delayMs);
+    },
+  );
+
+  assert.equal(requestCount, 3);
+  assert.deepEqual(retryDelays, [3_000, 4_000]);
+  assert.deepEqual(result, validReview);
+});
+
+test("stops retrying Dahl capacity responses after four attempts", async () => {
+  let requestCount = 0;
+  const retryDelays: number[] = [];
+  const fetchImpl: typeof fetch = async () => {
+    requestCount += 1;
+    return new Response(null, { status: 429 });
+  };
+
+  await assert.rejects(
+    () =>
+      getResults(
+        request,
+        serviceConfig,
+        fetchImpl,
+        async (delayMs) => {
+          retryDelays.push(delayMs);
+        },
+      ),
+    /Dahl API request failed with status 429/,
+  );
+
+  assert.equal(requestCount, 4);
+  assert.deepEqual(retryDelays, [2_000, 4_000, 8_000]);
+});
+
+test("keeps retry backoff inside the overall provider timeout", async () => {
+  let requestCount = 0;
+  const fetchImpl: typeof fetch = async () => {
+    requestCount += 1;
+    return new Response(null, { status: 429 });
+  };
+
+  await assert.rejects(
+    () => getResults(request, { ...serviceConfig, llmTimeoutMs: 10 }, fetchImpl),
+    /Dahl API request timed out after 10 ms/,
+  );
+  assert.equal(requestCount, 1);
 });
 
 test("aborts a provider request that exceeds its timeout", async () => {
