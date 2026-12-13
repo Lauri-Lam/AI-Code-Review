@@ -2,6 +2,10 @@
 
 Inspect is a full-stack AI code-review application built with Vue, Express, TypeScript, and Zod. Users submit a focused code sample and receive a validated score, summary, prioritized issues, suggested fixes, and provider-reported token usage.
 
+## Application Preview
+
+[![Inspect AI Code Review Studio showing a completed TypeScript code review](./docs/images/inspect-ui.png)](https://ai-code-review-9zd9.onrender.com)
+
 - Static site: <https://ai-code-review-9zd9.onrender.com>
 - API: <https://ai-code-review-api-3zzs.onrender.com>
 - Health check: <https://ai-code-review-api-3zzs.onrender.com/health>
