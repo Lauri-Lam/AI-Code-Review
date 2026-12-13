@@ -20,7 +20,7 @@ const envSchema = z.object({
     .int()
     .min(1_000)
     .max(120_000)
-    .default(30_000),
+    .default(120_000),
 });
 
 export const parseConfig = (

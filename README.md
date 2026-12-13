@@ -26,7 +26,7 @@ This distinction is included to describe the work honestly: the repository conta
 - Loading, validation, and error states in the Vue client.
 - `POST /api/reviews` endpoint with strict Zod request validation.
 - Public-demo guardrails: 20,000-character code limit, 64 KB JSON body limit, and 10 successful reviews per IP every 15 minutes.
-- Dahl chat-completions integration with a configurable timeout.
+- Dahl chat-completions integration with a configurable timeout and bounded capacity retries.
 - Strict validation of the model's structured review before it reaches the client.
 - Optional per-review input, output, and total token counts reported by Dahl.
 - Shared TypeScript types, schemas, and selector constants.
@@ -94,7 +94,7 @@ Vue form
   -> ReviewResults rendering
 ```
 
-Provider failures, timeouts, malformed responses, invalid assistant JSON, and contract violations become a generic `502` response at the public API boundary. The server logs the original failure for diagnosis without returning provider details to the browser.
+Provider failures, timeouts, malformed responses, invalid assistant JSON, and contract violations become a generic `502` response at the public API boundary. The server logs the original failure for diagnosis without returning provider details to the browser. Dahl `429 Too Many Requests` responses are treated as temporary capacity failures: the server makes at most four attempts, respects a valid `Retry-After` header, and otherwise waits 2, 4, then 8 seconds. All attempts and backoff remain inside the configured provider timeout.
 
 ## API
 
@@ -173,7 +173,7 @@ Copy-Item client/.env.example client/.env
 | `LLM_API_KEY`    | Yes      | Secret Dahl API key. Keep it on the server only.                                   |
 | `LLM_BASE_URL`   | Yes      | HTTP(S) base URL for Dahl's chat-completions API.                                  |
 | `LLM_MODEL`      | Yes      | Dahl model identifier.                                                             |
-| `LLM_TIMEOUT_MS` | No       | Provider timeout from 1,000 through 120,000 ms. Defaults to `30000`.               |
+| `LLM_TIMEOUT_MS` | No       | Provider timeout from 1,000 through 120,000 ms. Defaults to `120000`.              |
 
 The server validates the complete configuration before it starts. Never put `LLM_API_KEY` in client code, logs, Git, or a `VITE_*` variable.
 
@@ -265,7 +265,7 @@ When a response contract gains an optional field, deploy the backward-compatible
 - The public review endpoint is rate-limited but has no user authentication or account-level quotas.
 - Reviews are intentionally ephemeral; there is no database or review-history UI.
 - The in-memory limiter is not shared across replicas and resets on process restart.
-- Temporary Dahl failures are not retried automatically.
+- Dahl capacity responses are retried automatically, but other provider failures still fail immediately.
 - Dahl is the only model provider in v1.
 - Monaco provides a desktop-grade editor but contributes most of the client bundle size.
 - The initial visual system is dark-only.
@@ -274,5 +274,14 @@ Planned order:
 
 1. Add authentication, PostgreSQL persistence, and personal review history.
 2. Move rate limits and quotas to a shared Redis-backed store.
-3. Add carefully bounded retries for temporary Dahl failures.
-4. Lazy-load or further split Monaco and add a light theme.
+3. Lazy-load or further split Monaco and add a light theme.
+
+## Interview Talking Points
+
+- **Shared contracts:** Zod schemas in `shared` are both runtime validators and TypeScript type sources, preventing the client and API from quietly drifting apart.
+- **Trust boundaries:** user input is validated before reaching Dahl, model output is treated as untrusted data, and the client validates the API response again before rendering it.
+- **Failure design:** provider details stay in server logs while browsers receive stable JSON errors; timeouts prevent upstream requests from hanging indefinitely.
+- **Provider metadata:** token usage is read from Dahl's response envelope rather than trusting assistant-generated JSON. A valid review still renders when usage is absent or malformed.
+- **Public-demo safety:** layered limits control both request frequency and payload size without interfering with Render health checks.
+- **Deployment architecture:** GitHub Actions owns verification, while Render owns deployment of the static client and API service from the verified branch.
+- **Intentional tradeoffs:** v1 uses an in-memory limiter and no persistence to keep the portfolio scope focused; the roadmap explains when those choices stop being appropriate.
