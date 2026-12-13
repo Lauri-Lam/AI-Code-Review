@@ -275,13 +275,3 @@ Planned order:
 1. Add authentication, PostgreSQL persistence, and personal review history.
 2. Move rate limits and quotas to a shared Redis-backed store.
 3. Lazy-load or further split Monaco and add a light theme.
-
-## Interview Talking Points
-
-- **Shared contracts:** Zod schemas in `shared` are both runtime validators and TypeScript type sources, preventing the client and API from quietly drifting apart.
-- **Trust boundaries:** user input is validated before reaching Dahl, model output is treated as untrusted data, and the client validates the API response again before rendering it.
-- **Failure design:** provider details stay in server logs while browsers receive stable JSON errors; timeouts prevent upstream requests from hanging indefinitely.
-- **Provider metadata:** token usage is read from Dahl's response envelope rather than trusting assistant-generated JSON. A valid review still renders when usage is absent or malformed.
-- **Public-demo safety:** layered limits control both request frequency and payload size without interfering with Render health checks.
-- **Deployment architecture:** GitHub Actions owns verification, while Render owns deployment of the static client and API service from the verified branch.
-- **Intentional tradeoffs:** v1 uses an in-memory limiter and no persistence to keep the portfolio scope focused; the roadmap explains when those choices stop being appropriate.
