@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { CODING_LANGUAGES, type Language } from '@ai-code-review/contracts'
+import { CodeXml } from '@lucide/vue'
+import { SelectField } from './ui/select'
 
 defineProps<{
   modelValue: Language | ''
@@ -8,17 +10,27 @@ defineProps<{
 const emit = defineEmits<{
   'update:modelValue': [value: Language]
 }>()
+
+const handleValueChange = (value: string) => {
+  emit('update:modelValue', value as Language)
+}
 </script>
+
 <template>
-  <div>
-    <label for="language">Language:</label>
-    <select
-      id="language"
-      @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value as Language)"
-      :value="modelValue"
+  <div class="space-y-2">
+    <label for="language" class="block text-xs font-semibold tracking-wide text-foreground/90">
+      Language
+    </label>
+    <SelectField
+      input-id="language"
+      :model-value="modelValue"
+      :options="CODING_LANGUAGES"
+      placeholder="Select language"
+      @update:model-value="handleValueChange"
     >
-      <option value="" disabled>Select coding language</option>
-      <option v-for="lang in CODING_LANGUAGES" :key="lang" :value="lang">{{ lang }}</option>
-    </select>
+      <template #icon>
+        <CodeXml :size="17" />
+      </template>
+    </SelectField>
   </div>
 </template>

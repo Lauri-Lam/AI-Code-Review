@@ -1,0 +1,85 @@
+@import 'tailwindcss';
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: 'Inter', 'Segoe UI', sans-serif;
+  --font-serif: 'Lora', Georgia, serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  color-scheme: dark;
+  --background: #120d14;
+  --foreground: #f7f0f5;
+  --card: #1c141e;
+  --card-foreground: #f7f0f5;
+  --primary: #f28cb8;
+  --primary-foreground: #2b0d1d;
+  --secondary: #2a1e2d;
+  --secondary-foreground: #f7f0f5;
+  --muted: #251a28;
+  --muted-foreground: #bcaeb9;
+  --accent: #382039;
+  --accent-foreground: #ffd2e6;
+  --destructive: #fb7185;
+  --border: #3d2c40;
+  --input: #49334a;
+  --ring: #f28cb8;
+  --radius: 0.875rem;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    background: var(--background);
+  }
+
+  body {
+    @apply m-0 min-h-screen bg-background font-sans text-foreground antialiased;
+    background-image:
+      radial-gradient(circle at 8% 0%, rgb(117 47 91 / 22%), transparent 32rem),
+      radial-gradient(circle at 92% 18%, rgb(93 49 105 / 16%), transparent 28rem);
+  }
+
+  button,
+  select,
+  label {
+    font: inherit;
+  }
+
+  ::selection {
+    background: rgb(242 140 184 / 35%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -34,6 +34,13 @@ onMounted(() => {
     minimap: { enabled: false },
     ariaLabel: 'Code to review',
     tabFocusMode: true,
+    theme: 'vs-dark',
+    fontSize: 14,
+    lineHeight: 22,
+    padding: { top: 16, bottom: 16 },
+    scrollBeyondLastLine: false,
+    overviewRulerBorder: false,
+    renderLineHighlight: 'gutter',
   })
 
   changeListener = codeEditor.onDidChangeModelContent(() => {
@@ -71,15 +78,25 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div class="code-input">
-    <label id="code-label" @click="focusEditor">Code to review:</label>
-    <div id="code" ref="editorElement" class="code-editor" aria-labelledby="code-label"></div>
+  <div class="space-y-2">
+    <label
+      id="code-label"
+      class="inline-block cursor-text text-sm font-medium text-foreground"
+      @click="focusEditor"
+    >
+      Code to review:
+    </label>
+    <div
+      id="code"
+      ref="editorElement"
+      class="code-editor overflow-hidden rounded-lg border border-input bg-[#1e1e1e] shadow-inner focus-within:ring-2 focus-within:ring-ring/60"
+      aria-labelledby="code-label"
+    ></div>
   </div>
 </template>
 
 <style scoped>
 .code-editor {
-  height: 24rem;
-  border: 1px solid #767676;
+  height: clamp(22rem, 52vh, 36rem);
 }
 </style>
