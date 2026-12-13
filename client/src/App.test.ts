@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { ShieldX } from '@lucide/vue'
 import App from './App.vue'
 
 vi.mock('./components/CodeInput.vue', async () => {
@@ -61,10 +62,29 @@ const createTextResponse = (body: string, status: number): Response =>
     headers: { 'Content-Type': 'text/plain' },
   })
 
+const selectOption = async (wrapper: VueWrapper, selector: string, option: string) => {
+  await wrapper.get(selector).trigger('pointerdown', {
+    button: 0,
+    ctrlKey: false,
+  })
+  await flushPromises()
+
+  const matchingOption = Array.from(
+    document.body.querySelectorAll<HTMLElement>('[role="option"]'),
+  ).find((element) => element.textContent?.trim() === option)
+
+  if (matchingOption === undefined) {
+    throw new Error(`Could not find the ${option} option.`)
+  }
+
+  matchingOption.click()
+  await flushPromises()
+}
+
 const fillReviewForm = async (wrapper: VueWrapper) => {
   await wrapper.get('#code').setValue('const value = userInput;')
-  await wrapper.get('#language').setValue('TypeScript')
-  await wrapper.get('#type').setValue('Security')
+  await selectOption(wrapper, '#language', 'TypeScript')
+  await selectOption(wrapper, '#type', 'Security')
 }
 
 afterEach(() => {
@@ -73,12 +93,18 @@ afterEach(() => {
 })
 
 describe('review submission', () => {
+  test('starts with an explanatory empty review state', () => {
+    const wrapper = mount(App)
+
+    expect(wrapper.text()).toContain('Your review will appear here')
+  })
+
   test('rejects an incomplete form before making a request', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     const wrapper = mount(App)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect(wrapper.get('[role="alert"]').text()).toBe('All fields must have values!')
@@ -90,7 +116,7 @@ describe('review submission', () => {
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(fetchMock).toHaveBeenCalledOnce()
@@ -116,6 +142,21 @@ describe('review submission', () => {
     expect(wrapper.text()).toContain('650')
   })
 
+  test('rejects code above the public review limit before making a request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const wrapper = mount(App)
+    await wrapper.get('#code').setValue('a'.repeat(20_001))
+    await selectOption(wrapper, '#language', 'TypeScript')
+    await selectOption(wrapper, '#type', 'All')
+
+    await wrapper.get('form').trigger('submit')
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="alert"]').text()).toBe('Code must be 20,000 characters or fewer.')
+    expect(wrapper.text()).toContain('20,001 / 20,000')
+  })
+
   test('disables submission and announces progress while waiting', async () => {
     let resolveResponse!: (response: Response) => void
     const pendingResponse = new Promise<Response>((resolve) => {
@@ -125,19 +166,19 @@ describe('review submission', () => {
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
 
-    expect((wrapper.get('button').element as HTMLButtonElement).disabled).toBe(true)
+    expect((wrapper.get('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(true)
     expect(wrapper.get('[role="status"]').text()).toBe('Your code is being reviewed.')
 
     resolveResponse(createJsonResponse(reviewResult))
     await flushPromises()
 
-    expect((wrapper.get('button').element as HTMLButtonElement).disabled).toBe(false)
+    expect((wrapper.get('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(false)
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
   })
 
-  test('displays the backend error when the server rejects a request', async () => {
+  test('displays the backend error with a failure icon when the server rejects a request', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(createJsonResponse({ error: 'Invalid review request' }, 400)),
@@ -145,10 +186,11 @@ describe('review submission', () => {
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Invalid review request')
+    expect(wrapper.findComponent(ShieldX).exists()).toBe(true)
   })
 
   test('uses the HTTP status when an error response is not JSON', async () => {
@@ -159,7 +201,7 @@ describe('review submission', () => {
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Request failed with status 503.')
@@ -174,7 +216,7 @@ describe('review submission', () => {
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Could not complete the review request.')
@@ -187,10 +229,10 @@ describe('review submission', () => {
     const wrapper = mount(App)
     await fillReviewForm(wrapper)
 
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('form').trigger('submit')
     await flushPromises()
 
     expect(wrapper.get('[role="alert"]').text()).toBe('Could not complete the review request.')
-    expect((wrapper.get('button').element as HTMLButtonElement).disabled).toBe(false)
+    expect((wrapper.get('button[type="submit"]').element as HTMLButtonElement).disabled).toBe(false)
   })
 })

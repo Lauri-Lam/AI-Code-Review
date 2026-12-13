@@ -1,6 +1,6 @@
-# AI Code Review
+# Inspect — AI Code Review
 
-A full-stack code-review application built with Vue, Express, TypeScript, and Zod. Users submit source code, select its language and a review type, and receive an AI-generated score, summary, and structured list of issues.
+An interview-ready full-stack AI code-review application built with Vue, Express, TypeScript, and Zod. Users submit a focused code sample and receive a validated score, summary, prioritized issues, suggested fixes, and provider-reported token usage.
 
 - Static site: <https://ai-code-review-9zd9.onrender.com>
 - API: <https://ai-code-review-api-3zzs.onrender.com>
@@ -8,15 +8,24 @@ A full-stack code-review application built with Vue, Express, TypeScript, and Zo
 
 ## Status
 
-The end-to-end Vue to Express to Dahl flow is deployed and has been verified on Render. Dahl is the only supported model provider. The application validates requests and responses at runtime, limits provider request duration, handles JSON and non-JSON failures, reports provider token usage when available, and has automated tests across all three workspaces.
+Version 1 is ready for deployment. The existing end-to-end Vue → Express → Dahl flow is live on Render; the v1 branch adds runtime validation at every trust boundary, request timeouts, JSON-safe errors, code and body-size limits, per-IP rate limiting, optional token-usage reporting, a responsive split workbench, and automated verification across all three workspaces.
 
-Persistence, review history, abuse protection, automatic retries, and final styling are not implemented yet.
+## Development Workflow and Attribution
+
+This project was not generated from a single prompt. The initial application was human-led: Lauri designed the project, wrote the early Vue and Express implementation, and used Codex as a tutor and debugging partner while learning the stack.
+
+The transition to agent-led implementation is recorded by commit `1f87f9f` (`project moving on with different workflow now`, November 25, 2026). From that milestone onward, Lauri set the requirements, chose product and architecture directions, reviewed results, and made deployment decisions; Codex took primary responsibility for implementation, refactoring, automated tests, dependency changes, documentation, and verification. That phase includes the expanded test suite, Dahl reliability hardening, CI/CD and Render configuration, health checks, Monaco and token-usage support, public-demo limits, and the v1 interface.
+
+This distinction is included to describe the work honestly: the repository contains substantial human-authored foundation code and later agent-authored production work directed and reviewed by the project owner.
 
 ## Features
 
 - Monaco code editor with syntax highlighting for the selected language.
+- Responsive Editorial Studio interface built with Tailwind CSS, shadcn-vue-style source components, Reka UI accessibility primitives, and Lucide icons.
+- Rounded, keyboard-accessible custom dropdown panels for language and review focus.
 - Loading, validation, and error states in the Vue client.
 - `POST /api/reviews` endpoint with strict Zod request validation.
+- Public-demo guardrails: 20,000-character code limit, 64 KB JSON body limit, and 10 successful reviews per IP every 15 minutes.
 - Dahl chat-completions integration with a configurable timeout.
 - Strict validation of the model's structured review before it reaches the client.
 - Optional per-review input, output, and total token counts reported by Dahl.
@@ -42,11 +51,16 @@ This repository is an npm workspace with one root lockfile:
 AI-Code-Review/
 |-- .github/workflows/ci.yml
 |-- client/
+|   |-- components.json
 |   `-- src/
+|       |-- assets/
 |       |-- components/
+|       |   `-- ui/
+|       |-- lib/
 |       `-- App.vue
 |-- server/
 |   `-- src/
+|       |-- middleware/
 |       |-- routes/
 |       |-- services/
 |       |-- app.ts
@@ -70,7 +84,8 @@ The request flow is:
 ```text
 Vue form
   -> POST /api/reviews
-  -> Express JSON parsing and strict request validation
+  -> Express body-size and per-IP rate-limit guards
+  -> strict shared request validation
   -> review prompt construction
   -> timed Dahl chat-completions request
   -> provider JSON parsing
@@ -130,7 +145,11 @@ Example success response:
 }
 ```
 
-A request must contain exactly `code`, `language`, and `reviewType`. Blank code, unsupported selector values, and unknown fields receive `400 Bad Request` with validation details.
+A request must contain exactly `code`, `language`, and `reviewType`. Blank code, code over 20,000 characters, unsupported selector values, and unknown fields receive `400 Bad Request` with validation details.
+
+The public endpoint accepts at most 10 successful reviews from one IP during each fixed 15-minute window. Responses with a `4xx` or `5xx` status do not consume that allowance, so validation errors and provider failures can be retried. Further successful requests receive `429 Too Many Requests` with a JSON error and standard `RateLimit` headers. JSON payloads over 64 KB receive a JSON `413 Payload Too Large` response. The health endpoint is outside the limiter so Render can continue monitoring the service.
+
+The limiter uses in-process memory, which is appropriate for this single-instance portfolio demo. Its counters reset when the service restarts and are not shared across replicas; a production multi-instance deployment would use a shared store such as Redis.
 
 A review result must contain exactly `score`, `summary`, and `issues`, plus optional `tokenUsage`; every issue and token-usage object must contain exactly the documented fields. Text fields are trimmed and must contain non-whitespace content. Scores must be from 0 through 100, line numbers must be positive integers or `null`, and token counts must be non-negative integers.
 
@@ -243,14 +262,27 @@ When a response contract gains an optional field, deploy the backward-compatible
 
 ## Current Limitations and Roadmap
 
-- The public review endpoint has no authentication, quota enforcement, or rate limiting.
+- The public review endpoint is rate-limited but has no user authentication or account-level quotas.
+- Reviews are intentionally ephemeral; there is no database or review-history UI.
+- The in-memory limiter is not shared across replicas and resets on process restart.
 - Temporary Dahl failures are not retried automatically.
-- Reviews are not persisted and there is no review-history UI.
-- The UI still has minimal styling beyond the Monaco code editor.
+- Dahl is the only model provider in v1.
+- Monaco provides a desktop-grade editor but contributes most of the client bundle size.
+- The initial visual system is dark-only.
 
 Planned order:
 
-1. Add abuse protection before wider public use.
-2. Add PostgreSQL persistence and review history.
+1. Add authentication, PostgreSQL persistence, and personal review history.
+2. Move rate limits and quotas to a shared Redis-backed store.
 3. Add carefully bounded retries for temporary Dahl failures.
-4. Complete the visual design and responsive styling.
+4. Lazy-load or further split Monaco and add a light theme.
+
+## Interview Talking Points
+
+- **Shared contracts:** Zod schemas in `shared` are both runtime validators and TypeScript type sources, preventing the client and API from quietly drifting apart.
+- **Trust boundaries:** user input is validated before reaching Dahl, model output is treated as untrusted data, and the client validates the API response again before rendering it.
+- **Failure design:** provider details stay in server logs while browsers receive stable JSON errors; timeouts prevent upstream requests from hanging indefinitely.
+- **Provider metadata:** token usage is read from Dahl's response envelope rather than trusting assistant-generated JSON. A valid review still renders when usage is absent or malformed.
+- **Public-demo safety:** layered limits control both request frequency and payload size without interfering with Render health checks.
+- **Deployment architecture:** GitHub Actions owns verification, while Render owns deployment of the static client and API service from the verified branch.
+- **Intentional tradeoffs:** v1 uses an in-memory limiter and no persistence to keep the portfolio scope focused; the roadmap explains when those choices stop being appropriate.

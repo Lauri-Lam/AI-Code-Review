@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { reviewRequestSchema } from "./reviewRequest.js";
+import {
+  MAX_CODE_LENGTH,
+  reviewRequestSchema,
+} from "./reviewRequest.js";
 
 const validRequest = {
   code: "const total = price * quantity;",
@@ -16,6 +19,24 @@ test("rejects code containing only whitespace", () => {
   const result = reviewRequestSchema.safeParse({
     ...validRequest,
     code: "   \n\t",
+  });
+
+  assert.equal(result.success, false);
+});
+
+test("accepts code at the maximum supported length", () => {
+  const result = reviewRequestSchema.safeParse({
+    ...validRequest,
+    code: "a".repeat(MAX_CODE_LENGTH),
+  });
+
+  assert.equal(result.success, true);
+});
+
+test("rejects code above the maximum supported length", () => {
+  const result = reviewRequestSchema.safeParse({
+    ...validRequest,
+    code: "a".repeat(MAX_CODE_LENGTH + 1),
   });
 
   assert.equal(result.success, false);

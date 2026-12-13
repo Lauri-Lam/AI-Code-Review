@@ -63,6 +63,7 @@ test('creates a language-aware Monaco editor and emits edited code', () => {
       minimap: { enabled: false },
       ariaLabel: 'Code to review',
       tabFocusMode: true,
+      theme: 'vs-dark',
     }),
   )
 
