@@ -1,6 +1,6 @@
-# Inspect — AI Code Review
+# Inspect - AI Code Review
 
-An interview-ready full-stack AI code-review application built with Vue, Express, TypeScript, and Zod. Users submit a focused code sample and receive a validated score, summary, prioritized issues, suggested fixes, and provider-reported token usage.
+Inspect is a full-stack AI code-review application built with Vue, Express, TypeScript, and Zod. Users submit a focused code sample and receive a validated score, summary, prioritized issues, suggested fixes, and provider-reported token usage.
 
 - Static site: <https://ai-code-review-9zd9.onrender.com>
 - API: <https://ai-code-review-api-3zzs.onrender.com>
@@ -8,13 +8,13 @@ An interview-ready full-stack AI code-review application built with Vue, Express
 
 ## Status
 
-Version 1 is ready for deployment. The existing end-to-end Vue → Express → Dahl flow is live on Render; the v1 branch adds runtime validation at every trust boundary, request timeouts, JSON-safe errors, code and body-size limits, per-IP rate limiting, optional token-usage reporting, a responsive split workbench, and automated verification across all three workspaces.
+Version 1 is deployed. The existing end-to-end Vue → Express → Dahl flow is live on Render; the v1 branch adds runtime validation at every trust boundary, request timeouts, JSON-safe errors, code and body-size limits, per-IP rate limiting, optional token-usage reporting, a responsive split workbench, and automated verification across all three workspaces.
 
 ## Development Workflow and Attribution
 
-This project was not generated from a single prompt. The initial application was human-led: Lauri designed the project, wrote the early Vue and Express implementation, and used Codex as a tutor and debugging partner while learning the stack.
+This project was not generated from a single prompt. The initial application was human-led: I designed the project, wrote the early Vue and Express implementation, and used Codex as a tutor and debugging partner while learning the stack.
 
-The transition to agent-led implementation is recorded by commit `1f87f9f` (`project moving on with different workflow now`, November 25, 2026). From that milestone onward, Lauri set the requirements, chose product and architecture directions, reviewed results, and made deployment decisions; Codex took primary responsibility for implementation, refactoring, automated tests, dependency changes, documentation, and verification. That phase includes the expanded test suite, Dahl reliability hardening, CI/CD and Render configuration, health checks, Monaco and token-usage support, public-demo limits, and the v1 interface.
+The transition to agent-led implementation is recorded by commit `1f87f9f` (`project moving on with different workflow now`, November 25, 2026). From that milestone onward, I set the requirements, chose product and architecture directions, reviewed results, and made deployment decisions; Codex took primary responsibility for implementation, refactoring, automated tests, dependency changes, documentation, and verification. That phase includes the expanded test suite, Dahl reliability hardening, CI/CD and Render configuration, health checks, Monaco and token-usage support, public-demo limits, and the v1 interface.
 
 This distinction is included to describe the work honestly: the repository contains substantial human-authored foundation code and later agent-authored production work directed and reviewed by the project owner.
 
@@ -276,13 +276,3 @@ Planned order:
 2. Move rate limits and quotas to a shared Redis-backed store.
 3. Add carefully bounded retries for temporary Dahl failures.
 4. Lazy-load or further split Monaco and add a light theme.
-
-## Interview Talking Points
-
-- **Shared contracts:** Zod schemas in `shared` are both runtime validators and TypeScript type sources, preventing the client and API from quietly drifting apart.
-- **Trust boundaries:** user input is validated before reaching Dahl, model output is treated as untrusted data, and the client validates the API response again before rendering it.
-- **Failure design:** provider details stay in server logs while browsers receive stable JSON errors; timeouts prevent upstream requests from hanging indefinitely.
-- **Provider metadata:** token usage is read from Dahl's response envelope rather than trusting assistant-generated JSON. A valid review still renders when usage is absent or malformed.
-- **Public-demo safety:** layered limits control both request frequency and payload size without interfering with Render health checks.
-- **Deployment architecture:** GitHub Actions owns verification, while Render owns deployment of the static client and API service from the verified branch.
-- **Intentional tradeoffs:** v1 uses an in-memory limiter and no persistence to keep the portfolio scope focused; the roadmap explains when those choices stop being appropriate.
